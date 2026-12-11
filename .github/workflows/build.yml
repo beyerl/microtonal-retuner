@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}"
-          unzip -q pluginval.zip
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z x -y pluginval.zip > /dev/null; else unzip -q pluginval.zip; fi
           ${{ matrix.pluginval_bin }} --strictness-level 5 --skip-gui-tests --validate-in-process \
             --output-dir pluginval-logs "dist/Microtonal Retuner.vst3"
 
