@@ -1,0 +1,112 @@
+name: Build & test
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to attach files to releases on tags
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            pluginval: pluginval_Windows.zip
+            pluginval_bin: ./pluginval.exe
+            extra_cmake: ""
+          - name: macOS
+            os: macos-latest
+            pluginval: pluginval_macOS.zip
+            pluginval_bin: ./pluginval.app/Contents/MacOS/pluginval
+            extra_cmake: -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          - name: Linux
+            os: ubuntu-latest
+            pluginval: pluginval_Linux.zip
+            pluginval_bin: xvfb-run -a ./pluginval
+            extra_cmake: -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libjack-jackd2-dev \
+            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev \
+            libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build ${{ matrix.extra_cmake }}
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Unit tests
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Collect plugins
+        shell: bash
+        run: |
+          mkdir -p dist
+          ART=build/MicrotonalRetuner_artefacts/Release
+          cp -R "$ART/VST3/Microtonal Retuner.vst3" dist/
+          if [ -d "$ART/CLAP" ]; then cp -R "$ART/CLAP/Microtonal Retuner.clap" dist/; fi
+          if [ -d "$ART/AU" ]; then cp -R "$ART/AU/Microtonal Retuner.component" dist/; fi
+          cp README.md LICENSE dist/
+          ls -la dist
+
+      - name: Validate with pluginval
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval }}"
+          unzip -q pluginval.zip
+          ${{ matrix.pluginval_bin }} --strictness-level 5 --skip-gui-tests --validate-in-process \
+            --output-dir pluginval-logs "dist/Microtonal Retuner.vst3"
+
+      - name: Upload pluginval logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pluginval-logs-${{ matrix.name }}
+          path: pluginval-logs
+          if-no-files-found: ignore
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: MicrotonalRetuner-${{ matrix.name }}
+          path: dist
+
+      - name: Zip for release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a "../MicrotonalRetuner-${{ matrix.name }}.zip" .
+          else
+            zip -qry "../MicrotonalRetuner-${{ matrix.name }}.zip" .
+          fi
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: MicrotonalRetuner-${{ matrix.name }}.zip
