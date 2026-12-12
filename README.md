@@ -24,14 +24,21 @@ MIDI can't express "E 50 cents flat" in a note number, so the plugin:
 
 **Bend range must match the synth.** The default is 48 semitones (MPE standard, about 1.2-cent precision). If your synth uses ±2 semitones, set the range to 2 (0.02-cent precision).
 
-Synths that work in MPE mode include Surge XT, Vital, Serum 2, Pigments, Equator 2, Kontakt (MPE instruments) and Phase Plant. Turn on the synth's MPE mode.
+Synths that work in MPE mode include Surge XT, Vital, Serum 2, Pigments, Equator 2, Kontakt (MPE instruments) and Phase Plant. Turn on the synth's MPE mode. (Not in FL Studio: see below.)
 
 ## FL Studio setup
 
-1. Load **Microtonal Retuner** into the Channel Rack (it appears as an instrument). Program your pattern in the step sequencer / piano roll on this channel.
-2. Open the plugin's wrapper settings (gear icon) → *MIDI* → set **Output port** to e.g. `1`.
-3. Load your synth on another channel, turn on its MPE mode, and in its wrapper set **Input port** to the same number (`1`).
-4. Choose a preset and a root. Press **Send setup now** if the synth was loaded after playback started.
+In FL Studio, pitch bend sent from one plugin to another doesn't stay on its own MIDI channel, so in **MPE mode** notes pick up bends meant for other notes and come out wrong. Use **Single channel** mode in FL. It retunes one note at a time, exactly (measured within ±2 cents with Kontakt).
+
+1. Install the VST3 into a **VST3** folder: FL doesn't pick up VST3 plugins from VST2 folders such as `C:\Program Files\VstPlugins`. Use `C:\Program Files\Common Files\VST3\` (needs admin rights), or, without admin rights, `%LOCALAPPDATA%\Programs\Common\VST3\` and add that folder under *Options → Manage plugins → Plugin search paths*. Then click *Find installed plugins*. The plugin is listed under **Generators**, not Effects.
+2. Load **Microtonal Retuner** into the Channel Rack (it appears as an instrument). Program your pattern in the step sequencer / piano roll on this channel.
+3. In the plugin, set **Output** to **Single channel (mono)** and **Bend range** to your synth's pitch-bend range (often 2).
+4. Open the plugin's wrapper settings (gear icon) → *MIDI* → set **Output port** to e.g. `1`.
+5. Load your synth on another channel and in its wrapper set **Input port** to the same number (`1`). Leave the synth's MPE mode off and let it listen on MIDI channel 1. Right-click the synth's channel button and turn on **MIDI channel through**.
+6. Check the synth's own pitch-bend range **in both directions**. Some instruments ignore pitch bend until you set it: Kontakt's factory "Band" instruments, for example, have **PB Range Down / Up** on their *Options* page, both 0 by default. For a bend range of 2, set Down to −2 and Up to +2.
+7. Choose a preset and a root.
+
+**No retuning audible?** If every note comes out in plain 12-TET, the synth isn't applying the bend: check step 6. If notes with negative offsets come out sharp (e.g. Hicaz G♯ about 15 cents high instead of 15 cents low), the synth's downward bend range is positive: it must be negative.
 
 In other DAWs, put the plugin on a MIDI/instrument track and route its MIDI output to the synth's track (Ableton: "MIDI From → Microtonal Retuner"; Reaper: MIDI send; Bitwig: Note FX / Note Receiver).
 
@@ -41,7 +48,7 @@ In other DAWs, put the plugin on a MIDI/instrument track and route its MIDI outp
 - **Tagged versions** (`v*`): zips are attached to the [Releases](../../releases) page.
 
 Install:
-- Windows: copy `Microtonal Retuner.vst3` to `C:\Program Files\Common Files\VST3\` (CLAP: `C:\Program Files\Common Files\CLAP\`).
+- Windows: copy `Microtonal Retuner.vst3` to `C:\Program Files\Common Files\VST3\` (CLAP: `C:\Program Files\Common Files\CLAP\`). Not to a VST2 folder like `C:\Program Files\VstPlugins`: most hosts, FL Studio included, look for VST3 plugins only in VST3 folders. Without admin rights, use `%LOCALAPPDATA%\Programs\Common\VST3\` and add it to your DAW's plugin paths if it isn't scanned.
 - macOS: copy it to `~/Library/Audio/Plug-Ins/VST3/` (AU: `.../Components/`, CLAP: `.../CLAP/`). The build is unsigned, so run `xattr -cr ~/Library/Audio/Plug-Ins/VST3/"Microtonal Retuner.vst3"` once.
 - Linux: `~/.vst3/` (CLAP: `~/.clap/`).
 
